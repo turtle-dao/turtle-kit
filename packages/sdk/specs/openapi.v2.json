@@ -1308,6 +1308,15 @@
             }
           },
           {
+            "name": "organizationId",
+            "in": "query",
+            "description": "Comma-separated organization ids. Matches when the organization owns the product, curates the opportunity, or provides it (vault infra provider, lending protocol, or staking protocol)",
+            "schema": {
+              "description": "Comma-separated organization ids. Matches when the organization owns the product, curates the opportunity, or provides it (vault infra provider, lending protocol, or staking protocol)",
+              "type": "string"
+            }
+          },
+          {
             "name": "tvlMin",
             "in": "query",
             "description": "Minimum TVL in USD",
@@ -1586,6 +1595,15 @@
             "description": "Comma-separated lending protocol organization ids",
             "schema": {
               "description": "Comma-separated lending protocol organization ids",
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "description": "Comma-separated organization ids. Matches when the organization owns the product, curates the opportunity, or provides it (vault infra provider, lending protocol, or staking protocol)",
+            "schema": {
+              "description": "Comma-separated organization ids. Matches when the organization owns the product, curates the opportunity, or provides it (vault infra provider, lending protocol, or staking protocol)",
               "type": "string"
             }
           },
@@ -1921,7 +1939,7 @@
           "Historical Data"
         ],
         "summary": "Get Vault Historical APR",
-        "description": "Simple-rate APR from one canonical growth source over [from, to]. Each point annualizes growth over effectiveIntervalSeconds, the actual span between snapshots, at least the trailing apyInterval. Points are spaced by step. Reward APR is always 0. Missing or unindexed sources return 503 INDEXING_NOT_STARTED; paused or withheld sources return 503 INDEXING_STALLED. Ambiguous source mappings return 412. Coverage describes the selected growth source. The indexing-status endpoint still reports the legacy vault indexer.",
+        "description": "Simple-rate APR from one canonical growth source over [from, to]. Each point annualizes growth over effectiveIntervalSeconds, the actual span between snapshots, at least the trailing apyInterval. Points are spaced by step. Reward APR is always 0. Missing or unindexed sources return 503 INDEXING_NOT_STARTED; paused or withheld sources return 503 INDEXING_STALLED. Ambiguous source mappings return 412. Coverage describes the selected growth source.",
         "operationId": "GetOpportunityHistoricalAPR",
         "parameters": [
           {
@@ -2051,7 +2069,7 @@
           "Historical Data"
         ],
         "summary": "Get Vault Historical APY",
-        "description": "Compound APY from one canonical growth source over [from, to]. Each point annualizes growth over effectiveIntervalSeconds, the actual span between snapshots, at least the trailing apyInterval. Points are spaced by step. NAV sources measure USD growth. Reward APY is always 0. Missing or unindexed sources return 503 INDEXING_NOT_STARTED; paused or withheld sources return 503 INDEXING_STALLED. Ambiguous source mappings return 412. Coverage describes the selected growth source. The indexing-status endpoint still reports the legacy vault indexer.",
+        "description": "Compound APY from one canonical growth source over [from, to]. Each point annualizes growth over effectiveIntervalSeconds, the actual span between snapshots, at least the trailing apyInterval. Points are spaced by step. NAV sources measure USD growth. Reward APY is always 0. Missing or unindexed sources return 503 INDEXING_NOT_STARTED; paused or withheld sources return 503 INDEXING_STALLED. Ambiguous source mappings return 412. Coverage describes the selected growth source.",
         "operationId": "GetOpportunityHistoricalAPY",
         "parameters": [
           {
@@ -2515,6 +2533,142 @@
           },
           "500": {
             "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestErrResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/opportunities/{chainId}/{vaultAddress}/hold-time": {
+      "get": {
+        "tags": [
+          "Historical Data"
+        ],
+        "summary": "Get Vault Hold Time",
+        "description": "How long the vault's holders have held it, from the age of each open FIFO deposit. Every receipt token with a row in the last 30 days is read at one metrics window, the oldest of those heads, so a lagging token holds the others back. A token with no row in those 30 days is left out. Positions already exited are not counted. Holders the contract cache classifies as contracts are excluded; an address it never checked counts as a wallet. Wallets holding under $1 are excluded from the wallets lane. A transfer starts a new deposit for its receiver. stale flags a window more than 2 hours old, or a receipt token left out for having no row in those 30 days. A vault with no receipt tokens, or none with a row in those 30 days, answers 200 with null fields.",
+        "operationId": "GetOpportunityHoldTime",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "path",
+            "description": "EVM chain ID (e.g. 1 for Ethereum)",
+            "required": true,
+            "schema": {
+              "description": "EVM chain ID (e.g. 1 for Ethereum)",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "vaultAddress",
+            "in": "path",
+            "description": "0x-prefixed 40-hex vault contract address",
+            "required": true,
+            "schema": {
+              "description": "0x-prefixed 40-hex vault contract address",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunitiesGetOpportunityHoldTimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestErrResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestErrResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/opportunities/{chainId}/{vaultAddress}/lp-density": {
+      "get": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Get opportunity LP density",
+        "description": "Distribution of wallets' positions in USD as held just before the exclusive close of the newest 15-minute window, at most two hours old, at which every receipt is collected or proven empty. Each lot's USD value is stored to four decimal places, so lots under $0.0001 do not count. Both chart modes use the same bands. Lower bounds are inclusive. Without such a close, summary is null and buckets are empty. When proving that a receipt without rows is empty runs out of time and no older close qualifies, the response is 503; retry after a minute.",
+        "operationId": "GetOpportunityLPDensity",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "vaultAddress",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LpDensitySnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestErrResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestErrResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -3778,7 +3932,7 @@
           "Swap Orders"
         ],
         "summary": "Build Swap Order",
-        "description": "Build a 1inch Fusion order for a member wallet",
+        "description": "Build a 1inch Fusion order for a wallet",
         "operationId": "BuildSwapOrder",
         "requestBody": {
           "content": {
@@ -4871,6 +5025,106 @@
         },
         "type": "object"
       },
+      "LpDensityBucket": {
+        "properties": {
+          "capitalUsd": {
+            "type": "string"
+          },
+          "lowerUsd": {
+            "type": "string"
+          },
+          "shareOfTvlPct": {
+            "type": "string"
+          },
+          "shareOfWalletsPct": {
+            "type": "string"
+          },
+          "upperUsd": {
+            "anyOf": [
+              {
+                "description": "Exclusive upper bound in USD. Null for the last band.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "walletCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lowerUsd",
+          "upperUsd",
+          "walletCount",
+          "capitalUsd",
+          "shareOfWalletsPct",
+          "shareOfTvlPct"
+        ],
+        "type": "object"
+      },
+      "LpDensitySnapshot": {
+        "properties": {
+          "asOf": {
+            "description": "Exclusive close of the common 15-minute window. Positions are the balances held just before it, valued at the price at this time. Null when recent coverage is unavailable.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/LpDensityBucket"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LpDensitySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "asOf",
+          "summary",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "LpDensitySummary": {
+        "properties": {
+          "medianPositionUsd": {
+            "type": "string"
+          },
+          "top10TvlPercent": {
+            "type": "string"
+          },
+          "totalLps": {
+            "description": "Wallets whose summed position at asOf is positive. Each lot's USD value is stored to four decimal places, so a wallet holding less than $0.0001 per lot counts as empty.",
+            "type": "integer"
+          },
+          "walletsForHalfTvl": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalLps",
+          "medianPositionUsd",
+          "top10TvlPercent",
+          "walletsForHalfTvl"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
       "MetricsGetDistributorLPsOutput": {
         "properties": {
           "timeseries": {
@@ -5260,6 +5514,46 @@
         },
         "type": "object"
       },
+      "OpportunitiesGetOpportunityHoldTimeResponse": {
+        "properties": {
+          "asOf": {
+            "description": "Metrics window every position is read at and aged from: the oldest head in the last 30 days among the vault's receipt tokens; null when none has a row in that span",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "horizonDays": {
+            "description": "Last age on the curve: the oldest age still holding at least 1% of the TVL at asOf, capped at 365; null when the vault has no deposit metrics",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "stale": {
+            "description": "asOf trails now by more than 2 hours, or a receipt token has no deposit_metrics row in the last 30 days. A full exit keeps the last window that had holdings until that window leaves the 30 days, and is not stale until the window is 2 hours old. False when no token has a row in those 30 days",
+            "type": "boolean"
+          },
+          "tvl": {
+            "$ref": "#/components/schemas/OpportunitiesHoldTimeLane",
+            "description": "Hold time weighted by USD TVL; null when no holder qualifies"
+          },
+          "wallets": {
+            "$ref": "#/components/schemas/OpportunitiesHoldTimeLane",
+            "description": "Hold time per holder wallet, a wallet's age being its oldest open deposit worth more than $0; null when no holder qualifies"
+          }
+        },
+        "required": [
+          "asOf",
+          "stale",
+          "horizonDays",
+          "tvl",
+          "wallets"
+        ],
+        "type": "object"
+      },
       "OpportunitiesHistoricalAPRPoint": {
         "properties": {
           "apr": {
@@ -5468,6 +5762,62 @@
           "INDEXING_STALLED"
         ],
         "type": "string"
+      },
+      "OpportunitiesHoldTimeLane": {
+        "properties": {
+          "avgDays": {
+            "description": "Weighted mean age in days",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "curve": {
+            "description": "One point per day of age, 0 to horizonDays",
+            "items": {
+              "$ref": "#/components/schemas/OpportunitiesHoldTimeShare"
+            },
+            "type": "array"
+          },
+          "medianDays": {
+            "description": "Oldest age at which at least half is still held, in days",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "milestones": {
+            "description": "Share held past up to two ages from 7, 30, 90, 180 and 365 days: the largest within horizonDays and the one below it. Empty when horizonDays is under 7",
+            "items": {
+              "$ref": "#/components/schemas/OpportunitiesHoldTimeShare"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "curve",
+          "avgDays",
+          "medianDays",
+          "milestones"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "OpportunitiesHoldTimeShare": {
+        "properties": {
+          "days": {
+            "description": "Age in days",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "held": {
+            "description": "Percent (0-100) held at least this many days",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "held"
+        ],
+        "type": "object"
       },
       "OpportunitiesIncentiveResponse": {
         "properties": {
@@ -6734,6 +7084,10 @@
           },
           "id": {
             "$ref": "#/components/schemas/UuidUUID"
+          },
+          "isConfidential": {
+            "description": "A confidential stream pays on confidential balances. Only its summary is public: organization, type, status, chain, dates, reward token, custom args (rates, caps, target token), and its snapshots' timestamp, TVL and APR. Every other field is empty, its snapshots' distributed amounts read 0, and its per-wallet data and wallet counts are never served.",
+            "type": "boolean"
           },
           "lastSnapshot": {
             "$ref": "#/components/schemas/StreamsStreamSnapshot"
@@ -8150,6 +8504,14 @@
           "address": {
             "description": "Token contract address",
             "type": "string"
+          },
+          "asyncDeposit": {
+            "description": "Whether a known vault for this receipt token requires asynchronous deposits; false when no vault config is known",
+            "type": "boolean"
+          },
+          "asyncWithdraw": {
+            "description": "Whether a known vault for this receipt token requires asynchronous withdrawals; false when no vault config is known",
+            "type": "boolean"
           },
           "chainId": {
             "description": "Numeric chain ID this token belongs to",
