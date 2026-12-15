@@ -86,12 +86,21 @@ command. When the fetch fails, a stale cache is used with a warning.
 
 ## Where the source lives
 
-`src/` and `trt.md` are a **mirror**: trt is developed in turtle-agents, beside the sonar
-CLI, in `data/system/trt/cli/` (with its tests) and `data/system/trt/trt.md`. Never edit them
-here: `.github/workflows/sync-trt.yml` copies them from turtle-agents' `next` with
-`rsync --delete` and opens a PR, so an edit made here is gone by the next sync. A change to
-trt is a turtle-agents PR. `mirror.json` names the turtle-agents commit the mirror came from,
-and ships in the package.
+Until `@turtlexyz/trt` is first published, trt is developed in turtle-agents, beside the
+sonar CLI, in `data/system/trt/cli/` (with its tests) and `data/system/trt/trt.md`. `src/` and
+`trt.md` here are a copy of them, made by hand from a turtle-agents checkout of `next`:
+
+```bash
+agents=~/turtle/turtle-agents   # at the commit to copy
+rsync -a --delete "$agents/data/system/trt/cli/" src/
+cp "$agents/data/system/trt/trt.md" trt.md
+jq --arg sha "$(git -C "$agents" rev-parse HEAD)" '.sourceSha = $sha' mirror.json > mirror.json.new
+mv mirror.json.new mirror.json
+```
+
+`mirror.json` names the turtle-agents commit the copy came from, and ships in the package.
+Once the package is published, turtle-agents' trt is deprecated and this folder becomes
+trt's source.
 
 This folder holds the packaging: `package.json`, the build, this README, the changelog.
 
@@ -106,6 +115,6 @@ bun run compile         # dist/trt, a single binary for this machine (not publis
 
 `.github/workflows/publish-trt.yml` publishes to npm when a merge to `main` touches
 `packages/trt/` with a version the registry does not have yet: bump `version` in
-`package.json` and add its entry to `CHANGELOG.md` in the same PR. A sync PR alone changes
-no version, so it publishes nothing. It publishes with npm trusted publishing (OIDC, with
+`package.json` and add its entry to `CHANGELOG.md` in the same PR. A copy from turtle-agents
+alone changes no version, so it publishes nothing. It publishes with npm trusted publishing (OIDC, with
 provenance) and tags a GitHub release `@turtlexyz/trt@<version>`.
