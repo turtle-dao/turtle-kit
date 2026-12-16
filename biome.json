@@ -13,7 +13,9 @@
       "!**/node_modules",
       "!**/src/client",
       "!**/openapi.v2.json",
-      "!**/sonar.v1.json"
+      "!**/sonar.v1.json",
+      "!packages/trt/src",
+      "!packages/trt/mirror.json"
     ]
   },
   "formatter": {
