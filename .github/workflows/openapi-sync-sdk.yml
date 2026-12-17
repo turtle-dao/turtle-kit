@@ -345,4 +345,12 @@ jobs:
         if: steps.cpr.outputs.pull-request-number && needs.classify.outputs.classification != 'breaking'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --squash "${{ steps.cpr.outputs.pull-request-number }}"
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        # The repo has "Allow auto-merge" turned off, so this fails with
+        # "Auto merge is not allowed for this repository". The PR is open and
+        # a person merges it; publish.yml publishes on that push. Warn rather
+        # than fail the run, so a red run means something really broke.
+        run: |
+          if ! gh pr merge --auto --squash "$PR"; then
+            echo "::warning::Could not enable auto-merge on PR #$PR (is 'Allow auto-merge' off in repo settings?). Merge it by hand; Publish SDK runs on the merge."
+          fi
