@@ -4997,7 +4997,7 @@
           },
           "tvl": {
             "$ref": "#/components/schemas/DeltasMeasureDelta",
-            "description": "TVL in USD summed from deposit data, from every source, and its percent change. Computed from a different source than the listing's own tvl field and will not always match it"
+            "description": "TVL in USD summed from deposit data, from every source, and its percent change. While deposit data is fresh its current value is the listing's tvl; null when the listing falls back to the on-chain TVL"
           }
         },
         "type": [
