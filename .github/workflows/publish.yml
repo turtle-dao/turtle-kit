@@ -4,10 +4,14 @@ name: Publish SDK
 # isn't already on the registry.
 #
 # Triggers:
+# - push to main touching packages/sdk/package.json — fires when a person
+#   merges a release PR (chore/regen-sdk) or bumps the version by hand.
+#   This is the normal path: the repo has auto-merge turned off, so release
+#   PRs are merged by people, and only push sees those merges.
 # - workflow_run after OpenAPI Sync SDK completes successfully on main.
-#   We can't use `push: paths: [packages/sdk/**]` because PRs merged with
-#   the default GITHUB_TOKEN do not fire push events (GitHub's anti-loop
-#   rule), and the auto-merge in openapi-sync-sdk runs under that token.
+#   Kept for the case where the sync's GITHUB_TOKEN merges the PR itself:
+#   merges made with the default GITHUB_TOKEN do not fire push events
+#   (GitHub's anti-loop rule).
 # - workflow_dispatch for manual re-publish.
 #
 # The "Detect publishable version" step checks the npm registry directly:
@@ -16,10 +20,18 @@ name: Publish SDK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["packages/sdk/package.json"]
   workflow_run:
     workflows: ["OpenAPI Sync SDK"]
     types: [completed]
     branches: [main]
+
+# Two triggers can fire for the same merge; never publish twice at once.
+concurrency:
+  group: publish-sdk
+  cancel-in-progress: false
 
 permissions:
   contents: write # to create the release tag
@@ -28,7 +40,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
