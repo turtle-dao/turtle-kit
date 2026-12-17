@@ -46,8 +46,8 @@ per call). Requests and responses are validated at runtime with Zod.
 import {
   listOpportunities,
   getMembership,
-  createMembershipAgreementV2,
-  createMembershipV2,
+  createMembershipAgreement,
+  createMembership,
   createDepositInteraction,
   verifyTracking,
 } from "@turtlexyz/sdk";
@@ -61,11 +61,11 @@ const { data: membership } = await getMembership({
 });
 
 // 3. If not, run the membership signature flow (EIP-4361)
-const { data: agreement } = await createMembershipAgreementV2({
+const { data: agreement } = await createMembershipAgreement({
   body: { address: "0x...", walletEcosystem: "evm", url: "https://app.turtle.xyz" },
 });
 // → user signs `agreement.message`; `agreement.nonce` ties the signature to this request
-const { data: member } = await createMembershipV2({
+const { data: member } = await createMembership({
   body: {
     address: "0x...",
     walletEcosystem: "evm",
@@ -101,11 +101,11 @@ The SDK wraps the full [Turtle API](https://earn.turtle.xyz/docs/openapi.json):
 
 - **Actions** — `createDepositInteraction`, `createWithdrawInteraction`, `createCancelDepositInteraction`, `createClaimDepositInteraction`, `verifyTracking`
 - **Opportunities** — `listOpportunities`, `getOpportunity`, `getOpportunityFilterOptions`, and historical series (`getOpportunityHistoricalApr` / `Apy` / `Tvl` / `SharePrice`)
-- **Membership** — `getMembership`, `createMembershipAgreementV2`, `createMembershipV2`
-- **Streams** — `getStreams`, `createStream`, `getStreamPoints`, `createStreamPoint`, `getStreamTokens`, `getStreamWallet`, `getStreamWallets`, `turtleStreamsGetMerkleProofs`
-- **Swaps** — `getEarnSwapV2`, `getSwapDetails`, `getSwapTokens`
-- **Distributor analytics** — `getDistributorMetrics`, `getDistributorLps`, `getDistributorDepositsV2`
-- **Wallet** — `protocolsWalletGetWalletPortfolio`, `getWalletActivity`
+- **Membership** — `getMembership`, `createMembershipAgreement`, `createMembership`
+- **Streams** — `getStreams`, `createStream`, `getStreamPoints`, `createStreamPoint`, `getStreamTokens`, `getStreamWallet`, `getStreamWallets`, `getMerkleProofs`
+- **Swaps** — `getSwap`, `listSwaps`, `getSwapDetails`, `getSwapTokens`
+- **Distributor analytics** — `getDistributorMetrics`, `getDistributorLps`, `getDistributorDeposits`
+- **Wallet** — `getWalletPortfolio`, `getWalletActivity`
 - **Reference** — `getChains`, `getProtocols`, `getTokens`, `getTokenByAddress`
 
 ## Sonar
