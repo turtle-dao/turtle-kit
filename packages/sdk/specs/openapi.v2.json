@@ -3714,6 +3714,21 @@
               "description": "Quote preview: skip the balance check, return no approve transactions and do not prepare an intent order",
               "type": "boolean"
             }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Quote only this provider, chosen by the user over the best quote; omit to quote every provider and take the best. A provider that does not quote the swap (another chain, a contract wallet for an intent provider) answers as no route found",
+            "schema": {
+              "description": "Quote only this provider, chosen by the user over the best quote; omit to quote every provider and take the best. A provider that does not quote the swap (another chain, a contract wallet for an intent provider) answers as no route found",
+              "enum": [
+                "enso",
+                "1inch",
+                "debridge-borderless",
+                "axelar"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
