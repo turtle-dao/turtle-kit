@@ -2199,16 +2199,16 @@
           "Historical Data"
         ],
         "summary": "Get Vault Historical LP Counts",
-        "description": "Get the LP-count time-series of the opportunities behind a vault: active and cumulative participated holders of its receipt tokens, both restricted to distributor-sourced positions and over every holder. Buckets are aligned inwards to the step, which defaults to 900 seconds and must be a positive multiple of it. A vault with no receipt tokens or no metrics answers 200 with an empty series.",
+        "description": "Get the LP-count time-series of the opportunities behind a vault: active and cumulative participated holders of its receipt tokens, both restricted to distributor-sourced positions and over every holder. Each point is labeled with its bucket's close, which is its end or endDate, whichever comes first, and counts holders at that time. Steps of whole days count every wallet that held on the last day before the close. The bucket in which the indexed data ends counts holders at the newest data instead, at any step, so the last point can move until its bucket ends. Buckets are aligned to the Unix epoch, and only those that open inside the range are returned, so a range shorter than the step can answer an empty series. Active wallets are those whose position has a USD value. The step defaults to 900 seconds and must be a positive multiple of it. A bucket in which the vault was empty reads 0, and one with no indexed data yet is left out. A vault that empties completely stops being indexed, so its series ends at the bucket in which it emptied, until someone holds it again. A vault with no receipt tokens or no metrics answers 200 with an empty series.",
         "operationId": "GetOpportunityHistoricalLPs",
         "parameters": [
           {
             "name": "startDate",
             "in": "query",
-            "description": "Start of range (RFC3339). Aligned inwards to the bucket boundary. At most 365 days before now",
+            "description": "Start of range (RFC3339). Aligned inwards to UTC midnight for steps of a day or more, otherwise to 15 minutes. At most 365 days before now",
             "required": true,
             "schema": {
-              "description": "Start of range (RFC3339). Aligned inwards to the bucket boundary. At most 365 days before now",
+              "description": "Start of range (RFC3339). Aligned inwards to UTC midnight for steps of a day or more, otherwise to 15 minutes. At most 365 days before now",
               "format": "date-time",
               "type": "string"
             }
@@ -2216,10 +2216,10 @@
           {
             "name": "endDate",
             "in": "query",
-            "description": "End of range (RFC3339). Aligned inwards to the bucket boundary",
+            "description": "End of range (RFC3339), capped at now. Aligned inwards to UTC midnight for steps of a day or more, otherwise to 15 minutes; nothing after it is counted",
             "required": true,
             "schema": {
-              "description": "End of range (RFC3339). Aligned inwards to the bucket boundary",
+              "description": "End of range (RFC3339), capped at now. Aligned inwards to UTC midnight for steps of a day or more, otherwise to 15 minutes; nothing after it is counted",
               "format": "date-time",
               "type": "string"
             }
@@ -2227,9 +2227,9 @@
           {
             "name": "step",
             "in": "query",
-            "description": "Bucket size in seconds (default 900). Must be a positive multiple of 900, at most 31536000 (365 days); maximum 10,000 buckets",
+            "description": "Bucket size in seconds (default 900). Must be a positive multiple of 900, at most 31536000 (365 days); maximum 10,000 buckets, and fewer on a vault with many LPs unless the step is whole days",
             "schema": {
-              "description": "Bucket size in seconds (default 900). Must be a positive multiple of 900, at most 31536000 (365 days); maximum 10,000 buckets",
+              "description": "Bucket size in seconds (default 900). Must be a positive multiple of 900, at most 31536000 (365 days); maximum 10,000 buckets, and fewer on a vault with many LPs unless the step is whole days",
               "maximum": 31536000,
               "minimum": 1,
               "type": [
@@ -2430,7 +2430,7 @@
           "Historical Data"
         ],
         "summary": "Get Vault Historical TVL",
-        "description": "Get historical TVL time-series for a vault over [from, to]. Values are the bucket's closing 15-minute window, itself time-weighted. USD comes from deposit_metrics. Native is denominated in the vault's underlying base asset and is null, together with blockNumber, when no share price matches the bucket. Missing share prices do not suppress USD TVL points. A vault mapped to several receipt tokens returns 412. Step is rounded up to a 15-minute grain and the series is never zero-filled. The first and last buckets may cover a partial step when step does not divide the aligned range.",
+        "description": "Get historical TVL time-series for a vault over [from, to]. Values are the bucket's last 15-minute window with data, itself time-weighted. USD comes from deposit_metrics. Native is denominated in the vault's underlying base asset and is null, together with blockNumber, when no share price matches the bucket. Missing share prices do not suppress USD TVL points. A vault mapped to several receipt tokens returns 412. Step is rounded up to a 15-minute grain and the series is never zero-filled. Each point is labeled with its bucket's close, which is its end or endDate, whichever comes first, so the last point can move until its bucket ends. The range is first aligned inwards to UTC midnight for steps of a day or more, otherwise to 15 minutes. Buckets are aligned to the Unix epoch, and only those that open inside the range are returned, so a range shorter than the step can answer an empty series.",
         "operationId": "GetOpportunityHistoricalTVL",
         "parameters": [
           {
@@ -3654,6 +3654,16 @@
             }
           },
           {
+            "name": "dstChainId",
+            "in": "query",
+            "description": "Chain the output lands on, for a cross-chain swap; omit, or equal to chainId, for a same-chain one",
+            "schema": {
+              "description": "Chain the output lands on, for a cross-chain swap; omit, or equal to chainId, for a same-chain one",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
             "name": "distributorId",
             "in": "query",
             "description": "Distributor ID",
@@ -3714,6 +3724,21 @@
               "description": "Quote preview: skip the balance check, return no approve transactions and do not prepare an intent order",
               "type": "boolean"
             }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Quote only this provider, chosen by the user over the best quote; omit to quote every provider and take the best. A provider that does not quote the swap (another chain, a contract wallet for an intent provider) answers as no route found",
+            "schema": {
+              "description": "Quote only this provider, chosen by the user over the best quote; omit to quote every provider and take the best. A provider that does not quote the swap (another chain, a contract wallet for an intent provider) answers as no route found",
+              "enum": [
+                "enso",
+                "1inch",
+                "debridge-borderless",
+                "axelar"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3737,6 +3762,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestErrResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -3817,7 +3852,7 @@
           "Swap Orders"
         ],
         "summary": "Report Swap Execution",
-        "description": "Persist a client-reported classic swap row",
+        "description": "Record a same-chain swap transaction the client broadcast. A cross-chain swap is not reported: GET /v2/swap/orders/{actionId} finds its transaction. 503: the database could not be reached; retry the report.",
         "operationId": "ReportSwapExecution",
         "requestBody": {
           "content": {
@@ -4590,12 +4625,16 @@
       "ActionsInteractionRequest": {
         "properties": {
           "amount": {
-            "description": "Amount in smallest unit (wei)",
+            "description": "Amount in smallest unit (wei). Required unless tokenIn is a confidential token, which takes encryptedAmount instead",
             "type": "string"
           },
           "distributorId": {
             "description": "Distributor ID",
             "type": "string"
+          },
+          "encryptedAmount": {
+            "$ref": "#/components/schemas/TypesEncryptedAmount",
+            "description": "The amount to deposit, encrypted for userAddress and the opportunity's confidential (ERC-7984) deposit token. Only for opportunities with confidential tokens; others refuse it. If tokenIn is the confidential token, send it instead of amount. If tokenIn is the plain token, send both: amount in plain token units, and encryptedAmount in confidential token units (amount divided by the wrapper's rate). The API can't check that they match. If the encrypted value is above the balance, the deposit is zero"
           },
           "mode": {
             "default": "direct",
@@ -4627,7 +4666,6 @@
         "required": [
           "userAddress",
           "tokenIn",
-          "amount",
           "distributorId"
         ],
         "type": "object"
@@ -4756,12 +4794,16 @@
       "ActionsWithdrawRequest": {
         "properties": {
           "amount": {
-            "description": "Shares to redeem in smallest unit",
+            "description": "Shares to redeem in smallest unit. Required unless the opportunity takes encryptedAmount",
             "type": "string"
           },
           "distributorId": {
             "description": "Distributor ID",
             "type": "string"
+          },
+          "encryptedAmount": {
+            "$ref": "#/components/schemas/TypesEncryptedAmount",
+            "description": "The shares to redeem, encrypted for userAddress and the opportunity's receipt token. Only for opportunities with confidential (ERC-7984) tokens, instead of amount; others refuse it. If the encrypted value is above the balance, the withdrawal is zero"
           },
           "slippageBps": {
             "default": 50,
@@ -4779,7 +4821,6 @@
         },
         "required": [
           "userAddress",
-          "amount",
           "distributorId"
         ],
         "type": "object"
@@ -4989,7 +5030,7 @@
         "properties": {
           "growthApy": {
             "$ref": "#/components/schemas/DeltasAPYDelta",
-            "description": "Trailing 30-day APY from the growth series, and its movement. Same source and same guards as the turtle listing's apy.d30 wherever that field is measured from the growth series. This field has no fallback: where the 30-day window is rejected it is null, while apy.d30 falls through to the legacy vault indexer and then to the configured incentive rate. Null when the opportunity has no usable growth source, has more than one receipt token, or had its 30-day window rejected"
+            "description": "Trailing 30-day APY from the growth series, and its movement. Served for up to 48 hours after it was measured, with no fallback: null when the opportunity has no usable growth source, has more than one receipt token, or had its 30-day window rejected. The turtle listing's apy.d30 can differ: it is the native incentive's rate, which uses this one only while it is under 24 hours old, and otherwise the quoted or manual rate. It is null without a native incentive"
           },
           "lps": {
             "$ref": "#/components/schemas/DeltasMeasureDelta",
@@ -5652,27 +5693,27 @@
       "OpportunitiesHistoricalLPsPoint": {
         "properties": {
           "activeAllLps": {
-            "description": "Wallets holding the vault at this bucket, whoever sourced the position. May be approximate for vaults with many holders",
+            "description": "Wallets holding the vault at the bucket's close, or at any time on its last day for whole-day steps, whoever sourced the position",
             "minimum": 0,
             "type": "integer"
           },
           "activeLps": {
-            "description": "Wallets holding the vault at this bucket that arrived through a distributor",
+            "description": "Wallets holding the vault at the bucket's close, or at any time on its last day for whole-day steps, that arrived through a distributor",
             "minimum": 0,
             "type": "integer"
           },
           "participatedAllLps": {
-            "description": "Cumulative wallets that had ever held the vault by this bucket, whoever sourced the position",
+            "description": "Cumulative wallets that had ever held the vault by the bucket's close, whoever sourced the position",
             "minimum": 0,
             "type": "integer"
           },
           "participatedLps": {
-            "description": "Cumulative wallets that had ever held the vault through a distributor by this bucket",
+            "description": "Cumulative wallets that had ever held the vault through a distributor by the bucket's close",
             "minimum": 0,
             "type": "integer"
           },
           "timestamp": {
-            "description": "Bucket representative time",
+            "description": "Close of the bucket: its end, or endDate if that comes first",
             "format": "date-time",
             "type": "string"
           }
@@ -5727,7 +5768,7 @@
             ]
           },
           "timestamp": {
-            "description": "Bucket representative time",
+            "description": "Close of the bucket: its end, or the aligned endDate if that comes first",
             "format": "date-time",
             "type": "string"
           },
@@ -5982,7 +6023,7 @@
             "type": "string"
           },
           "estimatedApr": {
-            "description": "Estimated APR (sum of active incentive yields)",
+            "description": "Estimated 30-day APR in percent: the native yield plus every active incentive, points included. A range counts its minimum. 0 when no rate is available",
             "type": "number"
           },
           "featured": {
@@ -7597,6 +7638,29 @@
         },
         "type": "object"
       },
+      "TypesEncryptedAmount": {
+        "properties": {
+          "handle": {
+            "description": "The encrypted amount: 32 bytes, not zero.",
+            "pattern": "^0x[0-9a-fA-F]{64}$",
+            "type": "string"
+          },
+          "inputProof": {
+            "description": "The proof that comes with the handle, up to 1024 bytes. It only works for the wallet and the token contract the amount was encrypted for.",
+            "maxLength": 2050,
+            "pattern": "^0x([0-9a-fA-F]{2})+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "inputProof"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
       "TypesLendingAccount": {
         "properties": {
           "available_borrows_base": {
@@ -7889,11 +7953,31 @@
           "amountOut": {
             "type": "string"
           },
+          "bridgeFeeAmount": {
+            "type": "string"
+          },
+          "bridgeFeeToken": {
+            "description": "Whose token the bridge fee is in: input (sent) or output (received). More values may appear.",
+            "type": "string"
+          },
+          "deliveryDeadline": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dstChainId": {
+            "type": "integer"
+          },
           "ensoFeeAmounts": {
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "estimatedTimeSeconds": {
+            "type": "integer"
           },
           "feeAmounts": {
             "items": {
@@ -7910,6 +7994,10 @@
           "minAmountOut": {
             "type": "string"
           },
+          "networkFeeAmount": {
+            "description": "The provider's estimate of the source transaction's gas, in wei of the source chain's native coin, paid by the wallet on top of the input amount. Empty when the provider gives none.",
+            "type": "string"
+          },
           "priceImpactBps": {
             "type": [
               "null",
@@ -7922,6 +8010,13 @@
           "providerImg": {
             "type": "string"
           },
+          "quoteExpiresAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "route": {
             "items": {
               "$ref": "#/components/schemas/TypesRouteStep"
@@ -7930,6 +8025,10 @@
               "array",
               "null"
             ]
+          },
+          "settlement": {
+            "description": "async: the swap completes on delivery, not on the source receipt. Empty otherwise; more values may appear.",
+            "type": "string"
           },
           "slippageBps": {
             "type": "integer"
